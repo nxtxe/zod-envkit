@@ -1,3 +1,11 @@
+## [1.5.3](https://github.com/nxtxe/zod-envkit/compare/v1.5.2...v1.5.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ci:** use locked semantic-release version ([cc6c75e](https://github.com/nxtxe/zod-envkit/commit/cc6c75ea4bdb96c322188ab8dec7337972b5598d))
+* stabilize env checks and preserve generated values ([f7f724a](https://github.com/nxtxe/zod-envkit/commit/f7f724ad4ded5e0c468fdf4645472d1604ffa4d1))
+
 ## [1.5.2](https://github.com/nxtxe/zod-envkit/compare/v1.5.1...v1.5.2) (2026-08-15)
 
 
