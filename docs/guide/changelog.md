@@ -4,6 +4,24 @@ title: What's new
 
 > **Generated from [CHANGELOG.md](https://github.com/nxtxe/zod-envkit/blob/main/CHANGELOG.md).** Edit only the repo file.
 
+## 1.5.2
+
+### Bug Fixes
+
+* **cli:** Report unknown, missing, empty required, and placeholder variables in a fixed order, with sorted keys and matching EN/RU output structure.
+* **cli:** Report malformed metadata and invalid field types as CLI errors.
+* **cli:** Accept empty Zod object schemas and load schemas exported directly by CommonJS modules.
+* **env:** Count only own properties when checking for missing environment variables.
+* **generate:** Preserve hashes, whitespace, and multiline values in dotenv examples where supported by dotenv. Keep multiline descriptions commented.
+* **generate:** Preserve string types and empty mappings in YAML and retain own `__proto__` keys in JSON.
+
+## [1.5.1](https://github.com/nxtxe/zod-envkit/compare/v1.5.0...v1.5.1) (2026-06-27)
+
+
+### Bug Fixes
+
+* **cli:** fail on empty required dotenv values in check --production ([0c46748](https://github.com/nxtxe/zod-envkit/commit/0c46748e4740c97d7fde7bb1a39b7dd4bb11109e))
+
 # [1.5.0](https://github.com/nxtxe/zod-envkit/compare/v1.4.0...v1.5.0) (2026-06-06)
 
 

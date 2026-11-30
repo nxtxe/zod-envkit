@@ -212,6 +212,28 @@ function groupEntries(
 }
 
 /**
+ * Quote dotenv values whose content would otherwise change when parsed.
+ *
+ * @internal
+ */
+function formatEnvExampleValue(value: string): string {
+  if (!/[#\r\n]/.test(value) && value === value.trim() &&
+      !/^(['"`]).*\1$/.test(value)) {
+    return value;
+  }
+
+  for (const quote of ["'", "`", '"']) {
+    if (value.includes(quote)) continue;
+    if (quote !== '"' && value.includes("\r")) continue;
+    if (quote === '"' && /\\[nr]/.test(value)) continue;
+    const quotedValue = quote === '"' ? value.replaceAll("\r", "\\r") : value;
+    return quote + quotedValue + quote;
+  }
+
+  return value;
+}
+
+/**
  * Generate `.env.example` from {@link EnvMeta}.
  *
  * Rules:
@@ -225,8 +247,10 @@ export function generateEnvExample(meta: EnvMeta): string {
   const lines: string[] = [];
 
   for (const [key, m] of Object.entries(meta)) {
-    if (m.description) lines.push(`# ${m.description}`);
-    lines.push(`${key}=${m.example ?? ""}`);
+    if (m.description) {
+      for (const line of m.description.split(/\r\n|\r|\n/)) lines.push(`# ${line}`);
+    }
+    lines.push(`${key}=${formatEnvExampleValue(m.example ?? "")}`);
     lines.push("");
   }
 
@@ -306,9 +330,7 @@ function renderMarkdownTable(rows: DocsRow[], headers: Array<keyof DocsRow>): st
 function toJson(meta: EnvMeta, sort: SortMode): string {
   // json: preserve order if none, otherwise sorted order
   const entries = sortMetaEntries(meta, sort);
-  const obj: EnvMeta = {};
-  for (const [k, v] of entries) obj[k] = v;
-  return JSON.stringify(obj, null, 2) + "\n";
+  return JSON.stringify(Object.fromEntries(entries), null, 2) + "\n";
 }
 
 /**
@@ -316,7 +338,9 @@ function toJson(meta: EnvMeta, sort: SortMode): string {
  */
 function escapeYamlString(s: string): string {
   const v = s ?? "";
-  if (v === "" || /[:#\-\n\r\t]/.test(v) || /^\s|\s$/.test(v)) {
+  // Keep plain text readable and quote scalars that could be parsed as YAML syntax or another type.
+  if (!/^[\p{L}_][\p{L}\p{N}_ ./]*$/u.test(v) || v !== v.trim() ||
+      /^(?:null|true|false|yes|no|on|off|y|n)$/i.test(v)) {
     return JSON.stringify(v);
   }
   return v;
@@ -328,9 +352,10 @@ function escapeYamlString(s: string): string {
 function toYaml(meta: EnvMeta, sort: SortMode): string {
   const entries = sortMetaEntries(meta, sort);
 
+  if (!entries.length) return "{}\n";
+
   const lines: string[] = [];
   for (const [key, m] of entries) {
-    lines.push(`${escapeYamlString(key)}:`);
 
     const props: Array<[string, unknown]> = [
       ["description", m.description],
@@ -343,8 +368,11 @@ function toYaml(meta: EnvMeta, sort: SortMode): string {
       ["link", m.link],
     ];
 
-    for (const [p, val] of props) {
-      if (val === undefined) continue;
+    const definedProps = props.filter(([, value]) => value !== undefined);
+    const yamlKey = escapeYamlString(key);
+    lines.push(definedProps.length ? `${yamlKey}:` : `${yamlKey}: {}`);
+
+    for (const [p, val] of definedProps) {
       if (typeof val === "boolean") lines.push(`  ${p}: ${val ? "true" : "false"}`);
       else lines.push(`  ${p}: ${escapeYamlString(String(val))}`);
     }

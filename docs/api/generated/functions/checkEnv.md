@@ -4,7 +4,7 @@
 
 > **checkEnv**(`meta`, `env?`): [`EnvCheckResult`](../type-aliases/EnvCheckResult.md)
 
-Defined in: [env.ts:144](https://github.com/nxtxe/zod-envkit/blob/0c9a53271099c245d2ca4ef19568ad5b8dec23a3/src/env.ts#L144)
+Defined in: [env.ts:144](https://github.com/nxtxe/zod-envkit/blob/632cb238834ee92a101bb184ad754b265cbdba16/src/env.ts#L144)
 
 Validate `env` against `meta`.
 

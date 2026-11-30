@@ -4,6 +4,7 @@
 import { describe, it, expect } from "vitest";
 import { withDir } from "tmp-promise";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { runZodEnvkit } from "@test/helpers/cli";
 import { writeFile } from "@test/helpers/fs";
@@ -11,6 +12,27 @@ import { makeMeta } from "@test/helpers/meta";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_FIXTURE = path.resolve(__dirname, "../../fixtures/schema.env.cjs");
+
+async function writeCombinedViolations(dir: string) {
+  await writeFile(
+    path.join(dir, "env.meta.json"),
+    makeMeta(["Z_MISSING", "A_MISSING", "Z_EMPTY", "A_EMPTY", "Z_VALUE", "A_VALUE"]
+      .map((key) => ({ key, required: true, example: "example" })))
+  );
+  await writeFile(
+    path.join(dir, ".env"),
+    "Z_UNKNOWN=1\nA_UNKNOWN=1\nZ_EMPTY=\nA_EMPTY=\nZ_VALUE=todo\nA_VALUE=changeme\n"
+  );
+}
+
+function runCombinedViolations(cwd: string, lang: "en" | "ru") {
+  return runZodEnvkit({
+    cwd,
+    args: ["check", "--production", "--lang", lang],
+    reject: false,
+    inheritProcessEnv: false,
+  });
+}
 
 describe("CLI E2E / check", () => {
   it("check passes when env ok", async () => {
@@ -195,29 +217,49 @@ describe("CLI E2E / check", () => {
     }, { unsafeCleanup: true });
   });
 
-  it("check --production output stays deterministic across repeated runs", async () => {
+  it("check --production reports combined violations in a fixed order", async () => {
     await withDir(async ({ path: dir }) => {
-      await writeFile(
-        path.join(dir, "env.meta.json"),
-        makeMeta([{ key: "PORT", required: true, example: "3000" }])
-      );
-      await writeFile(path.join(dir, ".env"), "PORT=8080\nEXTRA=1\n");
-      const run1 = await runZodEnvkit({
-        cwd: dir,
-        args: ["check", "--production", "--dotenv", ".env", "--lang", "en"],
-        reject: false,
-        inheritProcessEnv: false,
-      });
-      const run2 = await runZodEnvkit({
-        cwd: dir,
-        args: ["check", "--production", "--dotenv", ".env", "--lang", "en"],
-        reject: false,
-        inheritProcessEnv: false,
-      });
+      await writeCombinedViolations(dir);
 
-      expect(run1.exitCode).toBe(1);
-      expect(run2.exitCode).toBe(1);
-      expect(run2.all).toBe(run1.all);
+      const first = await runCombinedViolations(dir, "en");
+      const second = await runCombinedViolations(dir, "en");
+
+      expect(first.exitCode).toBe(1);
+      expect(second.exitCode).toBe(1);
+      expect(second.all).toBe(first.all);
+
+      expect(first.stderr.split("\n\n").map((section) =>
+        Array.from(section.matchAll(/^- (\S+)/gm), ([, key]) => key)
+      )).toEqual([
+        ["A_UNKNOWN", "Z_UNKNOWN"],
+        ["A_MISSING", "Z_MISSING"],
+        ["A_EMPTY", "Z_EMPTY"],
+        ["A_VALUE", "Z_VALUE"],
+      ]);
+    }, { unsafeCleanup: true });
+  });
+
+  it("check --production keeps the same error structure in en and ru", async () => {
+    await withDir(async ({ path: dir }) => {
+      await writeCombinedViolations(dir);
+
+      const en = await runCombinedViolations(dir, "en");
+      const ru = await runCombinedViolations(dir, "ru");
+      expect(en.exitCode).toBe(1);
+      expect(ru.exitCode).toBe(1);
+
+      const markers = (output: string) => output.split("\n").map((line) => {
+        if (line.startsWith("❌")) return "❌";
+        if (line.startsWith("- ")) return "- ";
+        return line ? "heading" : "";
+      });
+      expect(markers(en.stderr)).toEqual([
+        "❌", "heading", "- ", "- ", "",
+        "heading", "- ", "- ", "",
+        "heading", "- ", "- ", "",
+        "heading", "- ", "- ",
+      ]);
+      expect(markers(ru.stderr)).toEqual(markers(en.stderr));
     }, { unsafeCleanup: true });
   });
 
@@ -559,6 +601,24 @@ describe("CLI E2E / check", () => {
       expect(s.exitCode).toBe(0);
       expect(s.all).toContain("4000");
       expect(s.all).not.toContain("3000");
+    }, { unsafeCleanup: true });
+  });
+
+  it("check --schema accepts an empty Zod object with empty meta", async () => {
+    await withDir(async ({ path: dir }) => {
+      await writeFile(path.join(dir, "env.meta.json"), "{}");
+      const zodPath = createRequire(import.meta.url).resolve("zod");
+      await writeFile(
+        path.join(dir, "schema.cjs"),
+        `const { z } = require(${JSON.stringify(zodPath)}); module.exports = z.object({});\n`
+      );
+      const result = await runZodEnvkit({
+        cwd: dir,
+        args: ["check", "--schema", "schema.cjs"],
+        inheritProcessEnv: false,
+      });
+
+      expect(result.exitCode).toBe(0);
     }, { unsafeCleanup: true });
   });
 

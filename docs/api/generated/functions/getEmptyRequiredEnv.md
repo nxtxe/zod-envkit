@@ -4,7 +4,7 @@
 
 > **getEmptyRequiredEnv**(`meta`, `env`): `string`[]
 
-Defined in: [env.ts:55](https://github.com/nxtxe/zod-envkit/blob/0c9a53271099c245d2ca4ef19568ad5b8dec23a3/src/env.ts#L55)
+Defined in: [env.ts:55](https://github.com/nxtxe/zod-envkit/blob/632cb238834ee92a101bb184ad754b265cbdba16/src/env.ts#L55)
 
 Return required keys from `meta` that are present in `env` but empty after trim.
 

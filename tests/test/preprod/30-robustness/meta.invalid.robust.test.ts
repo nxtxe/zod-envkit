@@ -73,6 +73,20 @@ describe("ROBUST / meta invalid", () => {
     }, { unsafeCleanup: true });
   });
 
+  it.each(["null", "[]", '{"PORT":null}', '{"PORT":{"example":3000}}'])(
+    "rejects invalid metadata shape %s with a CLI error",
+    async (input) => {
+      await withDir(async ({ path: dir }) => {
+        await writeFile(path.join(dir, "env.meta.json"), input);
+        const result = await runZodEnvkit({ cwd: dir, args: ["check", "--lang", "en"] });
+
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toMatch(/^❌ Failed to read\/parse env meta file:/);
+        expect(result.stderr).not.toMatch(/TypeError|^\s+at /m);
+      }, { unsafeCleanup: true });
+    }
+  );
+
   it("valid empty env.meta.json {} => generate exit 0", async () => {
     await withDir(async ({ path: dir }) => {
       await writeFile(path.join(dir, "env.meta.json"), "{}");

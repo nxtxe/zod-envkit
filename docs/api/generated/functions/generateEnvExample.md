@@ -4,7 +4,7 @@
 
 > **generateEnvExample**(`meta`): `string`
 
-Defined in: [generate.ts:224](https://github.com/nxtxe/zod-envkit/blob/0c9a53271099c245d2ca4ef19568ad5b8dec23a3/src/generate.ts#L224)
+Defined in: [generate.ts:246](https://github.com/nxtxe/zod-envkit/blob/632cb238834ee92a101bb184ad754b265cbdba16/src/generate.ts#L246)
 
 Generate `.env.example` from [EnvMeta](../type-aliases/EnvMeta.md).
 

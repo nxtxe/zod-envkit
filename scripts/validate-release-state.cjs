@@ -7,7 +7,7 @@ function readJson(filePath) {
 
 function getLatestChangelogVersion(changelog) {
   // semantic-release uses `# [x.y.z]` for the latest entry and `## [x.y.z]` for older ones
-  const match = changelog.match(/^#{1,2}\s+\[(\d+\.\d+\.\d+)\]/);
+  const match = changelog.match(/^#{1,2}[ \t]+\[(\d+\.\d+\.\d+)\]/m);
   return match ? match[1] : null;
 }
 

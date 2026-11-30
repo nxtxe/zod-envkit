@@ -36,7 +36,7 @@ export function getMissingEnv(
     const required = m.required !== false;
     if (!required) continue;
 
-    const raw = env[key];
+    const raw = Object.hasOwn(env, key) ? env[key] : undefined;
     if (!raw || raw.length === 0) missing.push(key);
   }
 

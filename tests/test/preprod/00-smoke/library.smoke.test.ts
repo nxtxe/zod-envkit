@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { z } from "zod";
-import { loadEnv, mustLoadEnv, formatZodError } from "@dist/index.js";
+import dotenv from "dotenv";
+import {
+  loadEnv, mustLoadEnv, formatZodError, generateEnvDocs, generateEnvExample, getMissingEnv,
+} from "@dist/index.js";
 import { withEnv } from "../../helpers/env";
 
 const Schema = z.object({
@@ -10,6 +13,42 @@ const Schema = z.object({
 });
 
 describe("SMOKE / library", () => {
+  it("preserves dotenv example values and keeps every description line a comment", () => {
+    const meta = {
+      HASH: { example: "one#two", description: "first line\r\nUNEXPECTED=value" },
+      SPACES: { example: " padded " },
+      MULTILINE: { example: "one\ntwo" },
+      QUOTED: { example: '"quoted"' },
+    };
+
+    expect(dotenv.parse(generateEnvExample(meta))).toEqual({
+      HASH: "one#two",
+      SPACES: " padded ",
+      MULTILINE: "one\ntwo",
+      QUOTED: '"quoted"',
+    });
+  });
+
+  it("preserves YAML strings and empty mappings", () => {
+    expect(generateEnvDocs({
+      true: { example: "0012", default: "null", required: true },
+      EMPTY: {},
+    }, { format: "yaml" })).toBe(
+      '"true":\n  example: "0012"\n  required: true\n  default: "null"\nEMPTY: {}\n'
+    );
+    expect(generateEnvDocs({}, { format: "yaml" })).toBe("{}\n");
+  });
+
+  it("preserves an own __proto__ key in JSON output", () => {
+    const meta = { ["__proto__"]: { example: "custom" } };
+    expect(JSON.parse(generateEnvDocs(meta, { format: "json" }))).toEqual(meta);
+  });
+
+  it("counts only own environment variables as present", () => {
+    expect(getMissingEnv({ constructor: {}, toString: {} }, { toString: "set" }))
+      .toEqual(["constructor"]);
+  });
+
   it("loadEnv ok=true на валидном env", async () => {
     const r = await withEnv(
       {

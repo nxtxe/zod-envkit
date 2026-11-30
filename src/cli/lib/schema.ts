@@ -37,30 +37,29 @@ export async function loadSchemaFile(
     }
   }
 
-  const raw =
-    mod != null && typeof mod === "object"
-      ? (mod as { default?: unknown; schema?: unknown }).default ?? mod
-      : undefined;
-  const schema =
-    raw != null && typeof raw === "object"
-      ? (raw as { default?: unknown; schema?: unknown }).default ??
-        (raw as { schema?: unknown }).schema ??
-        raw
-      : undefined;
+  const exports = mod as { default?: unknown; schema?: unknown } | undefined;
+  const defaultExport = exports?.default as
+    | { default?: unknown; schema?: unknown }
+    | undefined;
 
-  if (schema == null) {
-    fail(lang, "SCHEMA_NOT_OBJECT", [`- ${absolutePath}`]);
-  }
+  const candidates = [
+    defaultExport,
+    defaultExport?.default,
+    defaultExport?.schema,
+    exports?.schema,
+    mod,
+  ];
 
-  const shape =
-    schema != null &&
-    typeof schema === "object" &&
-    "shape" in schema &&
-    typeof (schema as { shape: unknown }).shape === "object"
-      ? (schema as { shape: Record<string, unknown> }).shape
-      : undefined;
+  const schema = candidates.find((candidate) =>
+    candidate != null &&
+    typeof candidate === "object" &&
+    "safeParse" in candidate &&
+    typeof candidate.safeParse === "function" &&
+    "shape" in candidate
+  ) as { shape: unknown } | undefined;
 
-  if (shape == null || !Object.keys(shape).length) {
+  const shape = schema?.shape;
+  if (shape == null || typeof shape !== "object" || Array.isArray(shape)) {
     fail(lang, "SCHEMA_NOT_OBJECT", [`- ${absolutePath}`]);
   }
 

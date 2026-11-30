@@ -5,12 +5,35 @@ import { t } from "../../i18n.js";
 import { loadDotEnv } from "../lib/dotenv.js";
 import { loadMeta } from "../lib/meta.js";
 import { loadSchemaFile } from "../lib/schema.js";
-import { fail } from "../lib/fail.js";
+import { fail, type MsgKey } from "../lib/fail.js";
 import { getMissingEnv, getUnknownEnv, getEmptyRequiredEnv } from "../../env.js";
 import {
   findProductionPlaceholders,
   formatPlaceholderHit,
 } from "../lib/production-placeholder.js";
+
+type ErrorRow = { key: string; line: string };
+
+function keyRows(keys: string[]): ErrorRow[] {
+  return keys.map((key) => ({ key, line: `- ${key}` }));
+}
+
+function formatErrorSections(
+  lang: Lang,
+  sections: Array<{ heading: MsgKey; rows: ErrorRow[] }>
+): string[] {
+  const lines: string[] = [];
+  for (const { heading, rows } of sections) {
+    if (!rows.length) continue;
+    if (lines.length) lines.push("");
+
+    lines.push(t(lang, heading));
+    rows.sort((a, b) => a.key.localeCompare(b.key, "en") ||
+      (a.key < b.key ? -1 : Number(a.key > b.key)));
+    lines.push(...rows.map(({ line }) => line));
+  }
+  return lines;
+}
 
 /**
  * Register `zod-envkit check`.
@@ -50,45 +73,23 @@ export function registerCheck(program: Command, getLang: () => Lang) {
       const loaded = loadDotEnv(opts.dotenv);
       const { meta } = loadMeta(lang, opts.config);
 
-      const sections: string[] = [];
-
-      const emptyRequired = production
-        ? getEmptyRequiredEnv(meta, loaded.env)
-        : [];
+      const unknown = strictEffective ? getUnknownEnv(meta, loaded.env) : [];
+      const emptyRequired = production ? getEmptyRequiredEnv(meta, loaded.env) : [];
       const emptyRequiredSet = new Set(emptyRequired);
-
       const missing = getMissingEnv(meta, process.env).filter(
         (key) => !emptyRequiredSet.has(key)
       );
-      if (missing.length) {
-        sections.push(t(lang, "MISSING_ENV"));
-        missing.forEach((k) => sections.push(`- ${k}`));
-        sections.push("");
-      }
+      const placeholders = production ? findProductionPlaceholders(meta, loaded.env) : [];
 
-      if (production && emptyRequired.length) {
-        sections.push(t(lang, "EMPTY_REQUIRED_ENV"));
-        emptyRequired.forEach((k) => sections.push(`- ${k}`));
-        sections.push("");
-      }
-
-      if (production) {
-        const placeholders = findProductionPlaceholders(meta, loaded.env);
-        if (placeholders.length) {
-          sections.push(t(lang, "PLACEHOLDER_ENV"));
-          placeholders.forEach((hit) => sections.push(formatPlaceholderHit(hit)));
-          sections.push("");
-        }
-      }
-
-      if (strictEffective) {
-        const unknown = getUnknownEnv(meta, loaded.env as unknown as NodeJS.ProcessEnv);
-        if (unknown.length) {
-          sections.push(t(lang, "UNKNOWN_ENV"));
-          unknown.forEach((k) => sections.push(`- ${k}`));
-          sections.push("");
-        }
-      }
+      const sections = formatErrorSections(lang, [
+        { heading: "UNKNOWN_ENV", rows: keyRows(unknown) },
+        { heading: "MISSING_ENV", rows: keyRows(missing) },
+        { heading: "EMPTY_REQUIRED_ENV", rows: keyRows(emptyRequired) },
+        {
+          heading: "PLACEHOLDER_ENV",
+          rows: placeholders.map((hit) => ({ key: hit.key, line: formatPlaceholderHit(hit) })),
+        },
+      ]);
 
       if (sections.length) {
         fail(lang, "ENV_INVALID", sections);

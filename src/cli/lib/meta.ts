@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import dotenv from "dotenv";
+import { z } from "zod";
 import { t, type Lang } from "../../i18n.js";
 import { fail } from "./fail.js";
 import type { EnvMeta } from "../../generate.js";
@@ -61,6 +62,17 @@ function buildMetaFromEnvExample(examplePath: string): EnvMeta {
   return meta;
 }
 
+const metaEntrySchema = z.object({
+  description: z.string().optional(),
+  example: z.string().optional(),
+  required: z.boolean().optional(),
+  group: z.string().optional(),
+  default: z.string().optional(),
+  deprecated: z.union([z.boolean(), z.string()]).optional(),
+  since: z.string().optional(),
+  link: z.string().optional(),
+});
+
 /**
  * Load env metadata.
  *
@@ -81,7 +93,24 @@ export function loadMeta(lang: Lang, configFile: string): { meta: EnvMeta; confi
   if (found) {
     try {
       const raw = fs.readFileSync(found, "utf8");
-      return { meta: JSON.parse(raw) as EnvMeta, configPath: found };
+      const meta: unknown = JSON.parse(raw);
+      if (meta === null || typeof meta !== "object" || Array.isArray(meta)) {
+        fail(lang, "META_PARSE_FAILED", [`- ${found}`]);
+      }
+
+      const invalidFields: string[] = [];
+      for (const [key, value] of Object.entries(meta)) {
+        const result = metaEntrySchema.safeParse(value);
+        if (!result.success) {
+          for (const { path } of result.error.issues) {
+            invalidFields.push(`- ${[key, ...path].join(".")}`);
+          }
+        }
+      }
+      if (invalidFields.length) {
+        fail(lang, "META_PARSE_FAILED", [`- ${found}`, ...invalidFields]);
+      }
+      return { meta: meta as EnvMeta, configPath: found };
     } catch {
       fail(lang, "META_PARSE_FAILED", [
         `- ${found}`,
